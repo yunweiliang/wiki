@@ -28,6 +28,7 @@ def slim(ex):
     html_bytes = ex["document"]["html"].encode("utf-8")
     la = ann["long_answer"][0]
 
+    long_answer = ""
     if la["start_byte"] >= 0:
         long_answer = html_text(html_bytes, la["start_byte"], la["end_byte"])
 
