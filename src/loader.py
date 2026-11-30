@@ -29,8 +29,7 @@ def slim(ex):
         long_answer = " ".join(words) 
 
 
-    short_answers = [t for sa in ann["short_answers"] for t in 
-                     sa["text"]]
+    short_answers = list(ann["short_answers"][0]["text"])
 
     yes_no = ann["yes_no_answer"][0]
 
@@ -61,7 +60,7 @@ def build():
     return ds 
 
 def get_data(rebuild=False):
-    if SAVE_DIR.exist() and not rebuild:
+    if SAVE_DIR.exists() and not rebuild:
         return load_from_disk(str(SAVE_DIR))
 
     return build() 
