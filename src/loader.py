@@ -10,24 +10,37 @@ Use:   from loader import get_data
 
 from pathlib import Path
 from datasets import load_dataset, load_from_disk
+import re 
+from html import unescape 
 
 NUM_FILES = 1            # each file is ~200MB and ~1,070 questions (max 287)
 SAVE_DIR = Path(__file__).resolve().parent.parent / "data" / "nq_slim"
 REPO = "google-research-datasets/natural_questions"
 
+def html_text(html_bytes, start, end):
+    raw = html_bytes[start:end].decode("utf-8", errors="ignore")
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", raw))).strip() 
+
+
 def slim(ex):
     ann = ex["annotations"]
-    toks = ex["document"]["tokens"]
 
-    long_answer = ""
+    html_bytes = ex["document"]["html"].encode("utf-8")
     la = ann["long_answer"][0]
-    if la["start_token"] >= 0:
-        s, e = la["start_token"], la["end_token"]
-        words = [t for t, is_html in zip(toks["token"][s:e], 
-                                         toks["is_html"][s:e])
-                                         if not is_html]
-        long_answer = " ".join(words) 
 
+    if la["start_byte"] >= 0:
+        long_answer = html_text(html_bytes, la["start_byte"], la["end_byte"])
+
+    cands = ex["long_answer_candidates"]
+    negatives = []
+    for j in range(len(cands["start_byte"])):
+        if not cands["top_level"][j] or j == la["candidate_index"]:
+            continue 
+        s, e = cands["start_byte"][j], cands["end_byte"][j]
+        if html_bytes[s:e].startswith(b"<P>"):
+            text = html_text(html_bytes, s, e)
+            if len(text.split()) > 20:
+                negatives.append(text)
 
     short_answers = list(ann["short_answers"][0]["text"])
 
@@ -42,6 +55,7 @@ def slim(ex):
         "short_answers": short_answers,
         "yes_no": yes_no,
         "has_answer": bool(long_answer) or bool(short_answers) or yes_no != -1,
+        "negatives": negatives[:10]
     }
 
 def build():
